@@ -1,22 +1,16 @@
-# YouTube 2026 免折腾下载方案（Windows 免 winget / macOS）
+# YouTube 高画质视频下载指南（Windows / macOS）
 
-2025 年底到 2026 年，YouTube 全面收紧了反爬与签名校验，很多旧工具直接失效：
+一套基于 [yt-dlp](https://github.com/yt-dlp/yt-dlp)、[Deno](https://docs.deno.com/runtime/getting_started/installation/) 和 [FFmpeg](https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases) 的本地下载方案，支持下载 YouTube 最高画质 MP4 与按时间段截取片段，免改系统环境变量，开箱即用。
 
-- **[Cobalt](https://github.com/imputnet/cobalt/issues/1356)** 主站已被 YouTube 封死代理请求，无法下载 YouTube 视频。
-- **[yt-dlp](https://github.com/yt-dlp/yt-dlp/issues/15012)** 裸跑会触发 `HTTP 403` 或掉画质，现在必须配合外部 JavaScript 运行时（默认 **Deno 2.3.0+** 或 Node.js 22+）才能解开 YouTube 签名。
-- 不少 Windows（精简版、LTSC、Server 等）没有自带 `winget`，照搬网上的 `winget install` 命令会直接报错。
+## 一、Windows 配置与下载
 
-本仓库整理了一套**不依赖 `winget`、不改系统环境变量**的开箱即用方案，把 `yt-dlp`、`Deno` 和 `FFmpeg` 三个官方二进制文件统一放到桌面的 `yt` 文件夹里直接跑。
+### 方式 A：使用一键脚本（推荐）
 
-## 一、Windows 一键配置（免 winget）
+下载本仓库的 `setup-yt.ps1`，右键选择「使用 PowerShell 运行」（或在 PowerShell 中运行 `.\setup-yt.ps1`）。脚本会自动将 `yt-dlp.exe`、`deno.exe`、`ffmpeg.exe` 下载到桌面 `yt` 文件夹，如果检测到目录内有 Cookies 文件会自动加载。
 
-### 方式 A：直接运行本仓库脚本
+### 方式 B：PowerShell 手动配置
 
-下载本仓库的 `setup-yt.ps1`，右键选择「使用 PowerShell 运行」（或在 PowerShell 里执行 `.\setup-yt.ps1`），脚本会自动把最新官方组件下到桌面 `yt` 文件夹，并提示输入 YouTube 链接开始下载。
-
-### 方式 B：手动粘贴到 PowerShell
-
-按 `Win + S` 搜索并打开 **Windows PowerShell**，整段复制粘贴后回车（`ffmpeg` 约 190MB，耐心等几十秒到光标重新出现即可）：
+按 `Win + S` 搜索打开 **Windows PowerShell**，复制整段命令粘贴回车，将组件下载到桌面 `yt` 文件夹（`ffmpeg` 约 190MB，等待光标重新出现即完成）：
 
 ```powershell
 $ProgressPreference = 'SilentlyContinue'
@@ -33,67 +27,50 @@ Remove-Item "deno.zip","ffmpeg.zip","ffmpeg-master-latest-win64-gpl" -Recurse -F
 $env:PATH = "$PWD;$env:PATH"
 ```
 
-接着在同一窗口里执行下载（把链接替换成你要下的视频）：
+## 二、准备 YouTube Cookies（防风控必备）
+
+使用代理节点下载时，建议配合本地导出的 Cookies 文件以确保稳定通过校验：
+
+1. 在 Chrome 安装开源扩展 [Get cookies.txt LOCALLY](https://chromewebstore.google.com/detail/get-cookiestxt-locally/cclelndahbckbenkjhflpdbgdldlbecc?hl=zh-CN)（纯本地导出，源码见 [GitHub](https://github.com/kairi003/Get-cookies.txt-LOCALLY)）。
+2. 打开已登录的 YouTube 页面，点击扩展图标并选择 **Export**，生成 `www.youtube.com_cookies.txt`。
+3. 将该文件放到桌面 `yt` 文件夹内，执行下载：
 
 ```powershell
-.\yt-dlp.exe -f "bv*+ba/b" --merge-output-format mp4 "https://www.youtube.com/watch?v=视频ID"
+.\yt-dlp.exe --cookies www.youtube.com_cookies.txt -f "bv*+ba/b" --merge-output-format mp4 "https://www.youtube.com/watch?v=视频ID"
 ```
 
-*下次重新打开 PowerShell 下载时，先切回该目录并临时加载当前目录到 PATH：*
+*下次重新打开 PowerShell 下载时，先切回目录并加载当前路径：*
 
 ```powershell
 cd "$HOME\Desktop\yt"
 $env:PATH = "$PWD;$env:PATH"
-.\yt-dlp.exe -f "bv*+ba/b" --merge-output-format mp4 "https://www.youtube.com/watch?v=视频ID"
+.\yt-dlp.exe --cookies www.youtube.com_cookies.txt -f "bv*+ba/b" --merge-output-format mp4 "https://www.youtube.com/watch?v=视频ID"
 ```
 
-## 二、macOS 一键配置
+## 三、macOS 配置与下载
 
-打开「终端」，用 Homebrew 一次装齐三个组件（如已安装先执行 `brew upgrade yt-dlp deno`）：
+打开「终端」，通过 Homebrew 安装三个组件并直接下载到桌面：
 
 ```bash
 brew install yt-dlp deno ffmpeg
 cd ~/Desktop
-yt-dlp -f "bv*+ba/b" --merge-output-format mp4 "https://www.youtube.com/watch?v=视频ID"
+yt-dlp --cookies www.youtube.com_cookies.txt -f "bv*+ba/b" --merge-output-format mp4 "https://www.youtube.com/watch?v=视频ID"
 ```
 
-## 三、常用高频命令
+*如果本地网络未触发人机验证，可省略 `--cookies www.youtube.com_cookies.txt` 参数。*
 
-### 1. 只截取高光片段（适合发 X / 剪辑素材）
+## 四、常用命令速查
 
-比如只下载前 1 分钟（`00:00:00` 到 `00:01:00`）：
+| 使用场景 | 命令（Windows 将 `yt-dlp` 换为 `.\yt-dlp.exe`） |
+| :--- | :--- |
+| 下载最高画质 MP4 | `yt-dlp --cookies www.youtube.com_cookies.txt -f "bv*+ba/b" --merge-output-format mp4 "视频链接"` |
+| 只截取前 1 分钟片段 | `yt-dlp --cookies www.youtube.com_cookies.txt --download-sections "*00:00:00-00:01:00" --merge-output-format mp4 "视频链接"` |
+| 截取任意时间段（如 01:20–02:45） | `yt-dlp --cookies www.youtube.com_cookies.txt --download-sections "*00:01:20-00:02:45" --merge-output-format mp4 "视频链接"` |
+| 手动指定本地代理端口 | 在命令中加入 `--proxy http://127.0.0.1:7890`（按实际代理端口修改） |
 
-```bash
-yt-dlp --download-sections "*00:00:00-00:01:00" --merge-output-format mp4 "https://www.youtube.com/watch?v=视频ID"
-```
+## 官方组件来源
 
-### 2. 绕过人机验证（带本机浏览器 Cookies）
-
-共享代理/机场 IP 容易触发 `Sign in to confirm you're not a bot`，加上浏览器登录态即可（用 Edge 把 `chrome` 改为 `edge`；Windows 运行前建议先关闭浏览器窗口）：
-
-```bash
-yt-dlp --cookies-from-browser chrome -f "bv*+ba/b" --merge-output-format mp4 "https://www.youtube.com/watch?v=视频ID"
-```
-
-### 3. 终端未自动走代理时手动指定端口
-
-将 `7890` 替换为你代理软件的本地 HTTP 端口（常见为 `7890` 或 `10809`）：
-
-```bash
-yt-dlp --proxy http://127.0.0.1:7890 -f "bv*+ba/b" --merge-output-format mp4 "https://www.youtube.com/watch?v=视频ID"
-```
-
-## 四、常见问题排查
-
-| 报错现象 | 常见原因 | 解决方法 |
-| :--- | :--- | :--- |
-| `HTTP Error 403` 或画质缺失 | 缺少 Deno 或 `yt-dlp` 版本过旧 | 确认 `deno.exe` 在同目录且已加入 PATH，更新至[最新稳定版 yt-dlp](https://github.com/yt-dlp/yt-dlp/releases) |
-| `Sign in to confirm you're not a bot` | 代理 IP 被 YouTube 风控 | 加 `--cookies-from-browser chrome`（或用浏览器插件导出 `cookies.txt` 配 `--cookies cookies.txt`） |
-| 卡住不动 / 连接超时 | 命令行未走系统代理 | 命令中手动加 `--proxy http://127.0.0.1:端口` |
-| 下载成 `.webm` 或音画分离 | 缺少 `ffmpeg.exe` / `ffprobe.exe` | 确保 `ffmpeg.exe` 和 `ffprobe.exe` 与 `yt-dlp.exe` 放在同一目录 |
-
-## 依赖组件官方来源
-
-- [yt-dlp 官方仓库](https://github.com/yt-dlp/yt-dlp)
-- [Deno 官方安装文档](https://docs.deno.com/runtime/getting_started/installation/)
-- [FFmpeg Windows 官方构建（BtbN）](https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases)
+- [yt-dlp](https://github.com/yt-dlp/yt-dlp)
+- [Deno](https://docs.deno.com/runtime/getting_started/installation/)
+- [FFmpeg Windows 构建（BtbN）](https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases)
+- [Get cookies.txt LOCALLY](https://github.com/kairi003/Get-cookies.txt-LOCALLY)
